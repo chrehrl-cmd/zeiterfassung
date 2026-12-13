@@ -33,14 +33,14 @@ def set_widths(ws, widths):
 # ---------------- Blatt 1: Anleitung ----------------
 ws = wb.active
 ws.title = "Anleitung"
-ws["A1"] = "Zeiterfassung – Anleitung (v1)"
+ws["A1"] = "Zeiterfassung – Anleitung (v1.1)"
 ws["A1"].font = TITLE_FONT
 notes = [
     "1. Im Blatt 'Mitarbeiter' alle Beschäftigten mit Soll-Wochenarbeitszeit und Urlaubsanspruch eintragen.",
     "2. Im Blatt 'Zeiterfassung' jeden Arbeitstag eine Zeile anlegen: Datum (TT.MM.JJJJ), Personalnr., Beginn, Ende (HH:MM), Pausenminuten.",
     "   Nacht-Schichten (Ende am Folgetag) werden automatisch korrekt berechnet. Arbeitszeit und Überstunden werden automatisch ermittelt.",
     "3. Abwesenheiten im Feld 'Status' auswählen: U = Urlaub, K = Krank, F = Feiertag, D = Dienstreise, S = Sonstiges.",
-    "4. Das Blatt 'Monatsübersicht' vergleicht Monat/Jahr direkt per Datumswerten (locale-unabhängig). Monat als Datum im Format TT.MM.JJJJ eintragen (z. B. 01.01.2025).",
+    "4. Das Blatt 'Monatsübersicht' wertet über SUMIFS/COUNTIFS mit numerischem Monats-Schlüssel aus (robust, locale-unabhängig). Monat als Datum TT.MM.JJJJ eintragen (z. B. 01.12.2026).",
     "5. Eingabefelder sind per Datenvalidierung geschützt (Datum, Uhrzeit, Pausenminuten, Status).",
 ]
 for i, n in enumerate(notes, start=3):
@@ -90,7 +90,7 @@ ws["A1"] = "Tägliche Zeiterfassung"
 ws["A1"].font = TITLE_FONT
 ws["A2"] = "Status leer = normaler Arbeitstag. U = Urlaub, K = Krank, F = Feiertag, D = Dienstreise, S = Sonstiges. Nacht-Schichten (Ende < Beginn) sind zulässig."
 ws["A2"].font = SUB_FONT
-headers = ["Datum", "Personalnr.", "Name (automatisch)", "Beginn", "Ende", "Pause (Min)", "Arbeitszeit (h)", "Überstunden (h)", "Status", "Bemerkung"]
+headers = ["Datum", "Personalnr.", "Name (automatisch)", "Beginn", "Ende", "Pause (Min)", "Arbeitszeit (h)", "Überstunden (h)", "Status", "Bemerkung", "Monats-Schlüssel (automatisch)"]
 for c, h in enumerate(headers, start=1):
     ws.cell(row=4, column=c, value=h)
 style_header(ws, 4, len(headers))
@@ -104,6 +104,8 @@ for r in range(FIRST, LAST + 1):
     ws.cell(row=r, column=7, value=f'=IF(OR(D{r}="",E{r}=""),"",ROUND(MOD(E{r}-D{r},1)*24-F{r}/60,2))')
     ws.cell(row=r, column=8, value=f'=IF(G{r}="","",MAX(0,G{r}-8))')
     ws.cell(row=r, column=3, value=f'=IF(B{r}="","",IFERROR(VLOOKUP(B{r},Mitarbeiter!$A$4:$C$53,3,FALSE)&" "&VLOOKUP(B{r},Mitarbeiter!$A$4:$B$53,2,FALSE),"?"))')
+    # numerischer Monats-Schlüssel JJJJMM, robust gegen Text/Leerzellen
+    ws.cell(row=r, column=11, value=f'=IF(ISNUMBER(A{r}),YEAR(A{r})*100+MONTH(A{r}),"")')
     for c in range(1, len(headers) + 1):
         ws.cell(row=r, column=c).border = BORDER
 
@@ -135,37 +137,38 @@ dv_pause.errorTitle = "Ungültige Pause"
 ws.add_data_validation(dv_pause)
 dv_pause.add(f"F{FIRST}:F{LAST}")
 
-set_widths(ws, [12, 12, 24, 9, 9, 12, 14, 15, 8, 30])
+set_widths(ws, [12, 12, 24, 9, 9, 12, 14, 15, 8, 30, 14])
+ws.column_dimensions["K"].hidden = True
 ws.freeze_panes = "A5"
 
 # ---------------- Blatt 4: Monatsübersicht ----------------
 ws = wb.create_sheet("Monatsübersicht")
 ws["A1"] = "Monatsübersicht pro Mitarbeiter"
 ws["A1"].font = TITLE_FONT
-ws["A2"] = "Monat als Datum im Format TT.MM.JJJJ eintragen (z. B. 01.01.2025). Vergleich erfolgt über MONTH()/YEAR() – unabhängig von Ländereinstellungen."
+ws["A2"] = "Monat als Datum im Format TT.MM.JJJJ eintragen (z. B. 01.12.2026). Auswertung via SUMIFS/COUNTIFS über numerischen Monats-Schlüssel – robust und locale-unabhängig."
 ws["A2"].font = SUB_FONT
-headers = ["Monat", "Personalnr.", "Name (automatisch)", "Ist-Stunden", "Soll-Stunden", "Differenz (h)", "Arbeitstage", "Urlaubstage", "Kranktage", "Feiertage", "Dienstreisen"]
+headers = ["Monat", "Personalnr.", "Name (automatisch)", "Ist-Stunden", "Soll-Stunden", "Differenz (h)", "Arbeitstage", "Urlaubstage", "Kranktage", "Feiertage", "Dienstreisen", "Monats-Schlüssel (automatisch)"]
 for c, h in enumerate(headers, start=1):
     ws.cell(row=4, column=c, value=h)
 style_header(ws, 4, len(headers))
 
 FIRST, LAST = 5, 64
 ZE = "Zeiterfassung"
-AR = f"{ZE}!$A${FIRST}:$A${504}"
+KR = f"{ZE}!$K${FIRST}:$K${504}"
 BR = f"{ZE}!$B${FIRST}:$B${504}"
 GR = f"{ZE}!$G${FIRST}:$G${504}"
 IR = f"{ZE}!$I${FIRST}:$I${504}"
-MONTH_COND = f'(MONTH({AR})=MONTH($A{{r}}))*(YEAR({AR})=YEAR($A{{r}}))*(ISNUMBER({AR}))'
 for r in range(FIRST, LAST + 1):
     ws.cell(row=r, column=1).number_format = DATE_FMT
-    mc = MONTH_COND.format(r=r)
+    ws.cell(row=r, column=12, value=f'=IF(ISNUMBER(A{r}),YEAR(A{r})*100+MONTH(A{r}),"")')
+    guard = f'OR(NOT(ISNUMBER(A{r})),B{r}="")'
     ws.cell(row=r, column=3, value=f'=IF(B{r}="","",IFERROR(VLOOKUP(B{r},Mitarbeiter!$A$4:$C$53,3,FALSE)&" "&VLOOKUP(B{r},Mitarbeiter!$A$4:$B$53,2,FALSE),"?"))')
-    ws.cell(row=r, column=4, value=f'=IF(OR(A{r}="",B{r}=""),"",SUMPRODUCT({mc}*({BR}=$B{r})*IF(ISNUMBER({GR}),{GR},0)))')
-    ws.cell(row=r, column=5, value=f'=IF(OR(A{r}="",B{r}=""),"",ROUND(IFERROR(VLOOKUP(B{r},Mitarbeiter!$A$4:$E$53,5,FALSE),0)/5*4,2))')
-    ws.cell(row=r, column=6, value=f'=IF(OR(D{r}="",E{r}=""),"",ROUND(D{r}-E{r},2))')
-    ws.cell(row=r, column=7, value=f'=IF(OR(A{r}="",B{r}=""),"",SUMPRODUCT({mc}*({BR}=$B{r})*({IR}="")))')
+    ws.cell(row=r, column=4, value=f'=IF({guard},"",SUMIFS({GR},{KR},$L{r},{BR},$B{r}))')
+    ws.cell(row=r, column=5, value=f'=IF({guard},"",IFERROR(ROUND(VLOOKUP(B{r},Mitarbeiter!$A$4:$E$53,5,FALSE)/5*4,2),""))')
+    ws.cell(row=r, column=6, value=f'=IF(OR(NOT(ISNUMBER(D{r})),NOT(ISNUMBER(E{r}))),"",ROUND(D{r}-E{r},2))')
+    ws.cell(row=r, column=7, value=f'=IF({guard},"",COUNTIFS({KR},$L{r},{BR},$B{r},{IR},""))')
     for col, status in ((8, "U"), (9, "K"), (10, "F"), (11, "D")):
-        ws.cell(row=r, column=col, value=f'=IF(OR(A{r}="",B{r}=""),"",SUMPRODUCT({mc}*({BR}=$B{r})*({IR}="{status}")))')
+        ws.cell(row=r, column=col, value=f'=IF({guard},"",COUNTIFS({KR},$L{r},{BR},$B{r},{IR},"{status}"))')
     for c in range(1, len(headers) + 1):
         ws.cell(row=r, column=c).border = BORDER
 
@@ -177,7 +180,8 @@ dv_month.errorTitle = "Ungültiges Datum"
 ws.add_data_validation(dv_month)
 dv_month.add(f"A{FIRST}:A{LAST}")
 
-set_widths(ws, [12, 12, 24, 12, 12, 13, 11, 12, 11, 10, 12])
+set_widths(ws, [12, 12, 24, 12, 12, 13, 11, 12, 11, 10, 12, 14])
+ws.column_dimensions["L"].hidden = True
 ws.freeze_panes = "A5"
 
 wb.save("/workspace/Zeiterfassung_Mitarbeiter_v1.xlsx")
