@@ -39,9 +39,12 @@ notes = [
     "1. Im Blatt 'Mitarbeiter' die Daten des einen Mitarbeiters eintragen (Soll-Wochenstunden, Urlaubsanspruch).",
     "2. Blatt 'Feiertage 2027' enthält alle 13 österreichischen gesetzlichen Feiertage 2027.",
     "3. Blatt 'Zeiterfassung 2027' ist für alle 365 Tage des Jahres 2027 vorbereitet. Pro Tag nur Beginn, Ende und Pause ausfüllen.",
-    "   Spalten Wochentag, Werktag (Mo–Fr), Feiertag und Monats-Schlüssel werden automatisch befüllt.",
-    "   Status: leer = gearbeitet, U = Urlaub, K = Krank, F = Feiertag, D = Dienstreise, S = Sonstiges.",
-    "4. Blatt 'Auswertung 2027' wertet die Monate Januar–Dezember 2027 automatisch aus (Ist/Soll/Differenz, Urlaub, Krank, Feiertage, Überstunden).",
+    "   Spalten Wochentag, Werktag (Mo–Fr), Feiertag, Monats-Schlüssel und Status (Feiertag = automatisch 'F') werden automatisch befüllt.",
+    "   Status an normalen Tagen überschreiben: leer = gearbeitet, U = Urlaub, K = Krank, D = Dienstreise, S = Sonstiges.",
+    "4. Blatt 'Auswertung 2027' wertet die Monate Januar–Dezember 2027 automatisch aus.",
+    "   Soll-Stunden = (Werktage Mo–Fr ohne Feiertag ohne Urlaub) × Tagesarbeitszeit (Soll-Wochenstunden/5).",
+    "   Jeder Urlaubstag und jeder Feiertag an einem Werktag wird mit dem fixen Tagessatz von den zu leistenden Stunden abgezogen.",
+    "   Spalte 'Resturlaub' zeigt den verbleibenden Urlaubsanspruch kumulativ zum jeweiligen Monat.",
     "5. Arbeitszeit = (Ende − Beginn) inkl. Nacht-Schichten, abzüglich Pause. Überstunden = Arbeitszeit über 8 h/Tag.",
 ]
 for i, n in enumerate(notes, start=3):
@@ -124,6 +127,7 @@ for r in range(FIRST, LAST + 1):
     ws.cell(row=r, column=7, value=f'=IF(OR(D{r}="",E{r}=""),"",ROUND(MOD(E{r}-D{r},1)*24-F{r}/60,2))')
     ws.cell(row=r, column=8, value=f'=IF(G{r}="","",MAX(0,G{r}-8))')
     ws.cell(row=r, column=10, value=f'=IF(COUNTIF({FT},A{r})>0,"Ja","Nein")')
+    ws.cell(row=r, column=9, value=f'=IF(J{r}="Ja","F","")')
     ws.cell(row=r, column=11, value=f'=IF(WEEKDAY(A{r},2)<=5,"Ja","Nein")')
     ws.cell(row=r, column=12, value=f'=CHOOSE(WEEKDAY(A{r},2),"Mo","Di","Mi","Do","Fr","Sa","So")')
     ws.cell(row=r, column=13, value=f'=IF(ISNUMBER(A{r}),YEAR(A{r})*100+MONTH(A{r}),"")')
@@ -154,7 +158,7 @@ ws["A1"].font = TITLE_FONT
 ws["A2"] = "Soll-Stunden = Werktage (Mo–Fr ohne Feiertag) × tägliche Soll-Arbeitszeit (Soll-Wochenstunden/5)."
 ws["A2"].font = SUB_FONT
 headers = ["Monat", "Monats-Schlüssel", "Ist-Stunden", "Soll-Stunden", "Differenz (h)", "Gearbeitete Tage",
-           "Urlaub", "Krank", "Feiertage", "Dienstreisen", "Sonstiges", "Überstunden (h)"]
+           "Urlaub", "Resturlaub", "Krank", "Feiertage", "Dienstreisen", "Sonstiges", "Überstunden (h)"]
 for c, h in enumerate(headers, start=1):
     ws.cell(row=4, column=c, value=h)
 style_header(ws, 4, len(headers))
@@ -172,25 +176,29 @@ for i in range(12):
     ws.cell(row=r, column=1, value=m).number_format = "MMMM YYYY"
     ws.cell(row=r, column=2, value=f"=YEAR(A{r})*100+MONTH(A{r})")
     ws.cell(row=r, column=3, value=f"=SUMIFS({GR},{MR},$B{r})")
-    ws.cell(row=r, column=4, value=f"=COUNTIFS({MR},$B{r},{KR},\"Ja\",{JR},\"Nein\")*Mitarbeiter!$E$4/5")
+    ws.cell(row=r, column=4, value=f'=(COUNTIFS({MR},$B{r},{KR},"Ja",{JR},"Nein")-COUNTIFS({MR},$B{r},{IR},"U",{KR},"Ja",{JR},"Nein"))*Mitarbeiter!$E$4/5')
     ws.cell(row=r, column=5, value=f"=ROUND(C{r}-D{r},2)")
     ws.cell(row=r, column=6, value=f'=COUNTIFS({MR},$B{r},{GR},">0")')
-    for col, status in ((7, "U"), (8, "K"), (9, "F"), (10, "D"), (11, "S")):
+    ws.cell(row=r, column=7, value=f'=COUNTIFS({MR},$B{r},{IR},"U")')
+    ws.cell(row=r, column=8, value=f'=Mitarbeiter!$F$4-SUM($G$5:G{r})')
+    for col, status in ((9, "K"), (10, "F"), (11, "D"), (12, "S")):
         ws.cell(row=r, column=col, value=f'=COUNTIFS({MR},$B{r},{IR},"{status}")')
-    ws.cell(row=r, column=12, value=f"=SUMIFS({HR},{MR},$B{r})")
+    ws.cell(row=r, column=13, value=f"=SUMIFS({HR},{MR},$B{r})")
     for c in range(1, len(headers) + 1):
         ws.cell(row=r, column=c).border = BORDER
 # Jahressumme
 r = 17
 ws.cell(row=r, column=1, value="Gesamt 2027").font = Font(bold=True)
-for col in (3, 4, 5, 6, 7, 8, 9, 10, 11, 12):
+for col in (3, 4, 5, 6, 7, 9, 10, 11, 12, 13):
     L = get_column_letter(col)
     ws.cell(row=r, column=col, value=f"=SUM({L}5:{L}16)").font = Font(bold=True)
     ws.cell(row=r, column=col).border = BORDER
+ws.cell(row=r, column=8, value="=Mitarbeiter!$F$4-SUM(G5:G16)").font = Font(bold=True)
+ws.cell(row=r, column=8).border = BORDER
 ws.cell(row=r, column=2).border = BORDER
 ws.cell(row=r, column=1).border = BORDER
 
-set_widths(ws, [14, 12, 12, 12, 13, 14, 9, 8, 10, 12, 10, 14])
+set_widths(ws, [14, 12, 12, 12, 13, 14, 9, 11, 8, 10, 12, 10, 14])
 ws.column_dimensions["B"].hidden = True
 ws.freeze_panes = "A5"
 
