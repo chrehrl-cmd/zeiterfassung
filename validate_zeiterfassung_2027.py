@@ -40,6 +40,7 @@ twb = load_workbook(TEST)
 tze = twb["Zeiterfassung 2027"]
 tze["D8"] = time(8, 0); tze["E8"] = time(16, 30); tze["F8"] = 30   # 04.01. Mo, 8.0 h
 tze["I9"] = "U"                                                      # 05.01. Di, Urlaub (überschreibt Formel)
+tze["I11"] = "K"                                                     # 07.01. Do, Krank
 twb.save(TEST)
 
 import formulas
@@ -58,8 +59,9 @@ checks = [
     ("Werktag? 02.01.2027 (Sa) = Nein", str(get("Zeiterfassung 2027", "K6")), "Nein"),
     ("Arbeitszeit 04.01. = 8.0", float(get("Zeiterfassung 2027", "G8")), 8.0),
     ("Auswertung Jan Ist-Stunden = 8.0", float(get("Auswertung 2027", "C5")), 8.0),
-    ("Auswertung Jan Soll = (21 Werktage - 2 Feiertage - 1 Urlaub) * 8 = 144.0", float(get("Auswertung 2027", "D5")), 144.0),
-    ("Auswertung Jan Differenz = -136.0", float(get("Auswertung 2027", "E5")), -136.0),
+    ("Auswertung Jan Soll = (21 Werktage - 2 Feiertage - 1 Urlaub - 1 Krank) * 8 = 136.0", float(get("Auswertung 2027", "D5")), 136.0),
+    ("Auswertung Jan Differenz = -128.0", float(get("Auswertung 2027", "E5")), -128.0),
+    ("Auswertung Jan Krank = 1", float(get("Auswertung 2027", "I5")), 1.0),
     ("Auswertung Jan gearbeitete Tage = 1", float(get("Auswertung 2027", "F5")), 1.0),
     ("Auswertung Jan Urlaub = 1", float(get("Auswertung 2027", "G5")), 1.0),
     ("Auswertung Jan Resturlaub = 30 - 1 = 29", float(get("Auswertung 2027", "H5")), 29.0),

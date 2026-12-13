@@ -42,8 +42,8 @@ notes = [
     "   Spalten Wochentag, Werktag (Mo–Fr), Feiertag, Monats-Schlüssel und Status (Feiertag = automatisch 'F') werden automatisch befüllt.",
     "   Status an normalen Tagen überschreiben: leer = gearbeitet, U = Urlaub, K = Krank, D = Dienstreise, S = Sonstiges.",
     "4. Blatt 'Auswertung 2027' wertet die Monate Januar–Dezember 2027 automatisch aus.",
-    "   Soll-Stunden = (Werktage Mo–Fr ohne Feiertag ohne Urlaub) × Tagesarbeitszeit (Soll-Wochenstunden/5).",
-    "   Jeder Urlaubstag und jeder Feiertag an einem Werktag wird mit dem fixen Tagessatz von den zu leistenden Stunden abgezogen.",
+    "   Soll-Stunden = (Werktage Mo–Fr ohne Feiertag/Urlaub/Krank) × Tagesarbeitszeit (Soll-Wochenstunden/5).",
+    "   Jeder Feiertag, Urlaubstag und Krankenstand an einem Werktag wird mit dem fixen Tagessatz von den zu leistenden Stunden abgezogen.",
     "   Spalte 'Resturlaub' zeigt den verbleibenden Urlaubsanspruch kumulativ zum jeweiligen Monat.",
     "5. Arbeitszeit = (Ende − Beginn) inkl. Nacht-Schichten, abzüglich Pause. Überstunden = Arbeitszeit über 8 h/Tag.",
 ]
@@ -176,7 +176,7 @@ for i in range(12):
     ws.cell(row=r, column=1, value=m).number_format = "MMMM YYYY"
     ws.cell(row=r, column=2, value=f"=YEAR(A{r})*100+MONTH(A{r})")
     ws.cell(row=r, column=3, value=f"=SUMIFS({GR},{MR},$B{r})")
-    ws.cell(row=r, column=4, value=f'=(COUNTIFS({MR},$B{r},{KR},"Ja",{JR},"Nein")-COUNTIFS({MR},$B{r},{IR},"U",{KR},"Ja",{JR},"Nein"))*Mitarbeiter!$E$4/5')
+    ws.cell(row=r, column=4, value=f'=(COUNTIFS({MR},$B{r},{KR},"Ja",{JR},"Nein")-COUNTIFS({MR},$B{r},{IR},"U",{KR},"Ja",{JR},"Nein")-COUNTIFS({MR},$B{r},{IR},"K",{KR},"Ja",{JR},"Nein"))*Mitarbeiter!$E$4/5')
     ws.cell(row=r, column=5, value=f"=ROUND(C{r}-D{r},2)")
     ws.cell(row=r, column=6, value=f'=COUNTIFS({MR},$B{r},{GR},">0")')
     ws.cell(row=r, column=7, value=f'=COUNTIFS({MR},$B{r},{IR},"U")')
