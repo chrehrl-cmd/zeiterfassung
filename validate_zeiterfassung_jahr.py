@@ -43,6 +43,14 @@ if wb["Einstellungen"]["B1"].value == 2027:
 else:
     errors.append("Standardjahr fehlt")
 
+ze = wb["Zeiterfassung"]
+cf = list(ze.conditional_formatting)
+rules = [(str(cf_range.sqref), [r.formula[0] for r in cf_range.rules]) for cf_range in cf]
+if any('$J5="Ja"' in f for _, fs in rules for f in fs) and any('$K5="Nein"' in f for _, fs in rules for f in fs):
+    ok.append(f"Bedingte Formatierung vorhanden: Feiertag- und Wochenende-Regeln auf {rules[0][0]}")
+else:
+    errors.append(f"Bedingte Formatierung fehlt: {rules}")
+
 # ---------- funktional: Jahr 2027 ----------
 build_test(2027, "/workspace/_t2027.xlsx")
 get = calc("/workspace/_t2027.xlsx")

@@ -3,6 +3,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.formatting.rule import FormulaRule
 
 DATE_FMT = "DD.MM.YYYY"
 TIME_FMT = "HH:MM"
@@ -189,6 +190,15 @@ dv_pause.add(f"F{FIRST}:F{LAST}")
 set_widths(ws, [12, 12, 20, 9, 9, 11, 13, 14, 8, 10, 10, 10, 12, 26])
 ws.column_dimensions["M"].hidden = True
 ws.freeze_panes = "A5"
+
+# farbliche Hervorhebung: Feiertage rot, Wochenende grau
+HOLIDAY_RULE_FILL = PatternFill("solid", fgColor="F8CBAD")
+WEEKEND_RULE_FILL = PatternFill("solid", fgColor="D9D9D9")
+rng = f"A{FIRST}:N{LAST}"
+ws.conditional_formatting.add(rng, FormulaRule(
+    formula=[f'AND($A{FIRST}<>"",$J{FIRST}="Ja")'], fill=HOLIDAY_RULE_FILL, stopIfTrue=True))
+ws.conditional_formatting.add(rng, FormulaRule(
+    formula=[f'AND($A{FIRST}<>"",$K{FIRST}="Nein")'], fill=WEEKEND_RULE_FILL, stopIfTrue=True))
 
 # ---------------- Auswertung (12 Monate, dynamisch) ----------------
 ws = wb.create_sheet("Auswertung")
