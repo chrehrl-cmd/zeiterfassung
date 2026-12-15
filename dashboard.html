@@ -47,6 +47,10 @@
 </header>
 <main>
   <div class="karten" id="karten"></div>
+  <div class="panel" id="saldoPanel">
+    <h2>Stunden-Saldo gesamt (− und + werden in die Folgemonate übernommen)</h2>
+    <div class="karten" id="saldoKarten"></div>
+  </div>
   <div class="panel">
     <h2>Ist- vs. Soll-Stunden pro Monat</h2>
     <canvas id="chart"></canvas>
@@ -61,7 +65,7 @@
         <th>Datum</th><th>Wo</th><th>Beginn</th><th>Ende</th><th>Mittagspause</th><th>Arb. (h)</th><th>Status</th><th>Feiert.</th><th>⎘</th><th>Bemerkung</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
-    <div id="hinweis">Status: leer = gearbeitet, U = Urlaub, K = Krank, F = Feiertag (automatisch), D = Dienstreise, S = Sonstiges. ⎘ = letzten Eintrag mit Zeiten übernehmen. Mittagspause ist auf 30 Min voreingestellt. Daten werden in <b>dashboard-daten.json</b> im Dashboard-Ordner gespeichert.</div>
+    <div id="hinweis">Status: leer = gearbeitet, U = Urlaub, K = Krank, F = Feiertag (automatisch, aber bearbeitbar – Arbeiten an Feiertagen möglich), D = Dienstreise, S = Sonstiges. ⎘ = letzten Eintrag mit Zeiten übernehmen. Mittagspause ist auf 30 Min voreingestellt. Daten werden in <b>dashboard-daten.json</b> im Dashboard-Ordner gespeichert.</div>
   </div>
 </main>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>

@@ -60,34 +60,48 @@
 
   function monatsStats(jahr, monat, fts) {
     var tage = new Date(jahr, monat + 1, 0).getDate();
-    var ist = 0, gearbeitet = 0, urlaub = 0, krank = 0, feiertage = 0, ueber = 0, werktageSoll = 0;
+    var ist = 0, gearbeitet = 0, urlaub = 0, krank = 0, feiertage = 0, ueber = 0, unter = 0, werktageSoll = 0;
     for (var t = 1; t <= tage; t++) {
       var d = new Date(jahr, monat, t);
       var key = iso(d), e = eintraege[key] || {};
       var ft = istFeiertag(d, fts), wd = istWerktag(d);
-      var status = ft ? "F" : (e.status || "");
-      if (wd && !ft) werktageSoll++;
+      var status = ft ? (e.status || "F") : (e.status || "");
+      var az = arbeitszeit(e);
+      var worked = az !== "";
+      // Arbeiten an Feiertagen möglich: gearbeiteter Feiertag zählt als Werktag und nicht als frei
+      if (wd && (!ft || worked)) werktageSoll++;
       if (status === "U" && wd && !ft) { urlaub++; werktageSoll--; }
       if (status === "K" && wd && !ft) { krank++; werktageSoll--; }
-      if (status === "F") feiertage++;
-      var az = arbeitszeit(e);
-      if (az !== "") { ist += az; if (az > 8) ueber += az - 8; gearbeitet++; }
+      if (ft && !worked) feiertage++;
+      if (worked) {
+        ist += az; gearbeitet++;
+        if (az > 8) ueber += az - 8; else unter += az - 8;
+      }
     }
     var soll = werktageSoll * TAGESATZ;
     return { ist: Math.round(ist * 100) / 100, soll: soll, differenz: Math.round((ist - soll) * 100) / 100,
-             gearbeitet: gearbeitet, urlaub: urlaub, krank: krank, feiertage: feiertage, ueber: Math.round(ueber * 100) / 100 };
+             gearbeitet: gearbeitet, urlaub: urlaub, krank: krank, feiertage: feiertage,
+             ueber: Math.round(ueber * 100) / 100, unter: Math.round(unter * 100) / 100 };
   }
 
   function gesamtStats(jahr, fts) {
-    var g = { ist: 0, soll: 0, urlaub: 0, krank: 0, feiertage: 0, ueber: 0 };
+    var g = { ist: 0, soll: 0, urlaub: 0, krank: 0, feiertage: 0, ueber: 0, unter: 0 };
     for (var m = 0; m < 12; m++) {
       var s = monatsStats(jahr, m, fts);
       g.ist += s.ist; g.soll += s.soll; g.urlaub += s.urlaub; g.krank += s.krank;
-      g.feiertage += s.feiertage; g.ueber += s.ueber;
+      g.feiertage += s.feiertage; g.ueber += s.ueber; g.unter += s.unter;
     }
     g.ist = Math.round(g.ist * 100) / 100; g.differenz = Math.round((g.ist - g.soll) * 100) / 100;
+    g.saldo = Math.round((g.ueber + g.unter) * 100) / 100;
     g.resturlaub = URLAUB - g.urlaub;
     return g;
+  }
+
+  // kumulierter Saldo (Ist-Soll) aller Monate VOR dem gewählten Monat – wird in Folgemonate übernommen
+  function saldoVorMonat(jahr, monat, fts) {
+    var sum = 0;
+    for (var m = 0; m < monat; m++) sum += monatsStats(jahr, m, fts).differenz;
+    return Math.round(sum * 100) / 100;
   }
 
   // ---------- Persistenz: dashboard-daten.json im Dashboard-Ordner ----------
@@ -201,9 +215,9 @@
       ["Ist-Stunden (Monat)", m.ist.toFixed(1) + " h"],
       ["Soll-Stunden (Monat)", m.soll.toFixed(1) + " h"],
       ["Differenz (Monat)", m.differenz.toFixed(1) + " h"],
+      ["Saldo aus Vormonaten", saldoVorMonat(y, parseInt(monatSelect.value, 10), fts).toFixed(1) + " h"],
       ["Ist-Stunden (Jahr)", g.ist.toFixed(1) + " h"],
-      ["Resturlaub", g.resturlaub + " Tage"],
-      ["Überstunden (Jahr)", g.ueber.toFixed(1) + " h"]
+      ["Resturlaub", g.resturlaub + " Tage"]
     ].forEach(function (p) {
       var d = document.createElement("div");
       d.className = "karte";
@@ -215,7 +229,7 @@
   function tageZeile(d, fts) {
     var key = iso(d), e = eintraege[key] || {};
     var ft = istFeiertag(d, fts), wd = istWerktag(d);
-    var status = ft ? "F" : (e.status || "");
+    var status = ft ? (e.status || "F") : (e.status || ""); // Feiertag: Status F vorausgewählt, aber änderbar (Arbeiten möglich)
     var az = arbeitszeit(e);
     var tr = document.createElement("tr");
     if (ft) tr.className = "feiertag"; else if (!wd) tr.className = "wochenende";
@@ -226,8 +240,9 @@
       '<td><input data-f="end" value="' + (e.end || "") + '" placeholder="HH:MM"></td>' +
       '<td><input data-f="pause" type="number" min="0" max="720" value="' + (e.pause === undefined || e.pause === null ? MITTAGSPAUSE : e.pause) + '"></td>' +
       "<td>" + (az === "" ? "" : az.toFixed(2)) + "</td>" +
-      '<td><select data-f="status"' + (ft ? " disabled" : "") + ">" +
+      '<td><select data-f="status">' +
       '<option value=""' + (status === "" ? " selected" : "") + ">–</option>" +
+      '<option value="F"' + (status === "F" ? " selected" : "") + ">F</option>" +
       '<option value="U"' + (status === "U" ? " selected" : "") + ">U</option>" +
       '<option value="K"' + (status === "K" ? " selected" : "") + ">K</option>" +
       '<option value="D"' + (status === "D" ? " selected" : "") + ">D</option>" +
@@ -287,6 +302,22 @@
     }
   }
 
+  function renderSaldo() {
+    var g = gesamtStats(jahr(), feiertage(jahr()));
+    var k = document.getElementById("saldoKarten");
+    k.innerHTML = "";
+    [
+      ["+ Stunden (Jahr)", "+" + g.ueber.toFixed(1) + " h", "#2E7D32"],
+      ["− Stunden (Jahr)", g.unter.toFixed(1) + " h", "#C00000"],
+      ["Saldo gesamt (kumuliert)", g.saldo.toFixed(1) + " h", "#1F4E78"]
+    ].forEach(function (p) {
+      var d = document.createElement("div");
+      d.className = "karte";
+      d.innerHTML = '<div class="wert" style="color:' + p[2] + '">' + p[1] + '</div><div class="titel">' + p[0] + "</div>";
+      k.appendChild(d);
+    });
+  }
+
   function renderChart() {
     var y = jahr(), fts = feiertage(y);
     var cv = document.getElementById("chart"), ctx = cv.getContext("2d");
@@ -316,6 +347,7 @@
 
   function renderAll() {
     renderKarten();
+    renderSaldo();
     renderTabelle();
     renderChart();
   }
@@ -332,12 +364,13 @@
       var az = arbeitszeit(e);
       rows.push([iso(d), wochentag(d), e.start || "", e.end || "", e.pause || "", az === "" ? "" : az, status, ft ? "Ja" : "Nein", wd ? "Ja" : "Nein", e.bemerkung || ""]);
     }
-    var auswertung = [["Monat", "Ist-Stunden", "Soll-Stunden", "Differenz", "Gearbeitete Tage", "Urlaub", "Resturlaub", "Krank", "Feiertage", "Überstunden"]];
-    var kumUrlaub = 0;
+    var auswertung = [["Monat", "Ist-Stunden", "Soll-Stunden", "Differenz", "Saldo kumuliert", "+ Stunden", "− Stunden", "Gearbeitete Tage", "Urlaub", "Resturlaub", "Krank", "Feiertage"]];
+    var kumUrlaub = 0, kumSaldo = 0;
     for (var m = 0; m < 12; m++) {
       var s = monatsStats(y, m, fts);
       kumUrlaub += s.urlaub;
-      auswertung.push([monateNamen[m], s.ist, s.soll, s.differenz, s.gearbeitet, s.urlaub, URLAUB - kumUrlaub, s.krank, s.feiertage, s.ueber]);
+      kumSaldo += s.differenz;
+      auswertung.push([monateNamen[m], s.ist, s.soll, s.differenz, Math.round(kumSaldo * 100) / 100, s.ueber, s.unter, s.gearbeitet, s.urlaub, URLAUB - kumUrlaub, s.krank, s.feiertage]);
     }
     if (typeof XLSX !== "undefined") {
       var wb = XLSX.utils.book_new();
