@@ -8,32 +8,33 @@
   :root { --haupt: #1F4E78; --feiertag: #F8CBAD; --wochenende: #D9D9D9; --akzent: #C00000; }
   * { box-sizing: border-box; font-family: "Segoe UI", Arial, sans-serif; }
   body { margin: 0; background: #f4f6f8; color: #222; }
-  header { background: var(--haupt); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header { background: var(--haupt); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   header h1 { font-size: 18px; margin: 0; flex: 1; }
   header label { font-size: 13px; }
   header input, header select { padding: 5px 8px; border: none; border-radius: 4px; }
   button { background: var(--akzent); color: #fff; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px; }
   button:hover { opacity: .9; }
-  main { padding: 20px 24px; max-width: 1100px; margin: 0 auto; }
+  button.klein { padding: 2px 7px; font-size: 11px; background: var(--haupt); }
+  main { padding: 20px 24px; max-width: 1250px; margin: 0 auto; }
   .karten { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
   .karte { background: #fff; border-radius: 8px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .karte .wert { font-size: 22px; font-weight: 700; color: var(--haupt); }
   .karte .titel { font-size: 12px; color: #666; }
   .panel { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.12); margin-bottom: 18px; }
   .panel h2 { margin: 0 0 12px; font-size: 15px; color: var(--haupt); }
-  table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  th, td { border: 1px solid #ddd; padding: 5px 8px; text-align: left; }
-  th { background: var(--haupt); color: #fff; position: sticky; top: 0; }
+  .spalten { display: flex; gap: 16px; align-items: flex-start; }
+  .spalten > div { flex: 1; min-width: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 11px; }
+  th, td { border: 1px solid #ddd; padding: 2px 5px; text-align: left; }
+  th { background: var(--haupt); color: #fff; }
   tr.feiertag td { background: var(--feiertag); }
   tr.wochenende td { background: var(--wochenende); }
-  td input { width: 70px; padding: 3px 5px; border: 1px solid #ccc; border-radius: 3px; }
-  td select { padding: 3px; border: 1px solid #ccc; border-radius: 3px; }
-  .tblwrap { overflow: visible; }
-  table { font-size: 11px; }
-  th, td { padding: 2px 5px; }
-  button.klein { padding: 2px 7px; font-size: 11px; background: var(--haupt); }
+  td input { width: 62px; padding: 2px 4px; border: 1px solid #ccc; border-radius: 3px; font-size: 11px; }
+  td select { padding: 2px; border: 1px solid #ccc; border-radius: 3px; font-size: 11px; }
   canvas { width: 100%; height: 220px; }
   #hinweis { font-size: 12px; color: #666; margin-top: 8px; }
+  #wochenPanel table { width: auto; }
+  #wochenPanel td input { width: 56px; }
 </style>
 </head>
 <body>
@@ -41,7 +42,6 @@
   <h1>Zeiterfassung Dashboard</h1>
   <label>Jahr: <input id="jahr" type="number" min="2000" max="2100" value="2027" style="width:80px"></label>
   <label>Monat: <select id="monat"></select></label>
-  <button id="wocheBtn" class="klein">⬅ Woche aus Vorwoche übernehmen</button>
   <button id="saveBtn" class="klein">💾 Daten speichern (Datei)</button>
   <button id="loadBtn" class="klein">📂 Daten laden</button>
   <input id="loadFile" type="file" accept=".json" style="display:none">
@@ -55,16 +55,26 @@
   </div>
   <div class="panel">
     <h2 id="monatstitle">Tageserfassung</h2>
-    <div class="tblwrap">
-      <table id="tage">
-        <thead><tr>
-          <th>Datum</th><th>Wo</th><th>Beginn</th><th>Ende</th><th>Pause (Min)</th>
-          <th>Arbeitszeit (h)</th><th>Status</th><th>Feiertag</th><th>⎘ Vortag</th><th>Bemerkung</th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
+    <div class="spalten">
+      <div><table id="tageLinks"><thead><tr>
+        <th>Datum</th><th>Wo</th><th>Beginn</th><th>Ende</th><th>Pause</th><th>Arb. (h)</th><th>Status</th><th>Feiert.</th><th>⎘</th><th>Bemerkung</th>
+      </tr></thead><tbody></tbody></table></div>
+      <div><table id="tageRechts"><thead><tr>
+        <th>Datum</th><th>Wo</th><th>Beginn</th><th>Ende</th><th>Pause</th><th>Arb. (h)</th><th>Status</th><th>Feiert.</th><th>⎘</th><th>Bemerkung</th>
+      </tr></thead><tbody></tbody></table></div>
     </div>
-    <div id="hinweis">Status: leer = gearbeitet, U = Urlaub, K = Krank, F = Feiertag (automatisch), D = Dienstreise, S = Sonstiges. Export erzeugt eine Excel-Datei mit allen Tagen + Monatsauswertung. Die Tagesdaten werden in der Datei <b>dashboard-daten.json</b> im Ordner dieses Dashboards gespeichert und beim Öffnen automatisch geladen (einmalig Ordner freigeben; ohne Freigabe: „Daten speichern/laden“ als JSON-Datei).</div>
+    <div id="hinweis">Status: leer = gearbeitet, U = Urlaub, K = Krank, F = Feiertag (automatisch), D = Dienstreise, S = Sonstiges. ⎘ = Vortag übernehmen. Daten werden in <b>dashboard-daten.json</b> im Dashboard-Ordner gespeichert.</div>
+  </div>
+  <div class="panel" id="wochenPanel">
+    <h2>Wochen-Eintrag (gilt nur für die gewählte Kalenderwoche)</h2>
+    <label>KW: <select id="kwSelect"></select></label>
+    <table style="margin:10px 0">
+      <thead><tr><th>Tag</th><th>Beginn</th><th>Ende</th><th>Pause (Min)</th></tr></thead>
+      <tbody id="kwBody"></tbody>
+    </table>
+    <button id="kwVorwocheBtn" class="klein">⬅ Vorwoche übernehmen</button>
+    <button id="kwEintragenBtn" class="klein">✓ Woche eintragen</button>
+    <div id="kwHinweis" style="font-size:12px;color:#666;margin-top:6px"></div>
   </div>
 </main>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
