@@ -42,6 +42,9 @@
   <label>Jahr: <input id="jahr" type="number" min="2000" max="2100" value="2027" style="width:80px"></label>
   <label>Monat: <select id="monat"></select></label>
   <button id="wocheBtn" class="klein">⬅ Woche aus Vorwoche übernehmen</button>
+  <button id="saveBtn" class="klein">💾 Daten speichern (Datei)</button>
+  <button id="loadBtn" class="klein">📂 Daten laden</button>
+  <input id="loadFile" type="file" accept=".json" style="display:none">
   <button id="exportBtn">⬇ In Excel exportieren (.xlsx)</button>
 </header>
 <main>
@@ -61,7 +64,7 @@
         <tbody></tbody>
       </table>
     </div>
-    <div id="hinweis">Status: leer = gearbeitet, U = Urlaub, K = Krank, F = Feiertag (automatisch), D = Dienstreise, S = Sonstiges. Export erzeugt eine Excel-Datei mit allen Tagen + Monatsauswertung.</div>
+    <div id="hinweis">Status: leer = gearbeitet, U = Urlaub, K = Krank, F = Feiertag (automatisch), D = Dienstreise, S = Sonstiges. Export erzeugt eine Excel-Datei mit allen Tagen + Monatsauswertung. Die Tagesdaten werden in der Datei <b>dashboard-daten.json</b> im Ordner dieses Dashboards gespeichert und beim Öffnen automatisch geladen (einmalig Ordner freigeben; ohne Freigabe: „Daten speichern/laden“ als JSON-Datei).</div>
   </div>
 </main>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
