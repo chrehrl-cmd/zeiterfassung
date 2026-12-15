@@ -5,7 +5,7 @@
   var TAGESATZ = 8;          // Soll-Wochenstunden 40 / 5
   var URLAUB = 30;           // Urlaubstage/Jahr
   var eintraege = {};        // "YYYY-MM-DD" -> {start, end, pause, status, bemerkung}
-  var wochen = {};           // "YYYY-KWww" -> {1:{start,end,pause}, ... 5:...} (1=Mo .. 5=Fr)
+  var MITTAGSPAUSE = 30;     // Preset für die Mittagspause in Minuten
 
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -49,23 +49,6 @@
   }
   function istWerktag(d) { var w = d.getDay(); return w >= 1 && w <= 5; }
   function wochentag(d) { return ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][d.getDay()]; }
-
-  // ISO-Kalenderwoche einer Datum
-  function kwOf(d) {
-    var date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-    var dayNum = date.getUTCDay() || 7;
-    date.setUTCDate(date.getUTCDate() + 4 - dayNum);
-    var yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-    return Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
-  }
-  // Montag der ISO-Kalenderwoche kw im Jahr
-  function montagOfKW(jahr, kw) {
-    var jan4 = new Date(jahr, 0, 4);
-    var d = new Date(jan4);
-    d.setDate(d.getDate() - (jan4.getDay() || 7) + 1 + (kw - 1) * 7);
-    return d;
-  }
-  function kwKey(jahr, kw) { return jahr + "-KW" + pad(kw); }
 
   function arbeitszeit(e) {
     if (!e || !e.start || !e.end) return "";
@@ -111,7 +94,7 @@
   var DATEN_DATEI = "dashboard-daten.json";
   function jahr() { return parseInt(document.getElementById("jahr").value, 10) || 2027; }
   function storageKey() { return "zeiterfassung_daten_" + jahr(); }
-  function packDaten() { return JSON.stringify({ jahr: jahr(), eintraege: eintraege, wochen: wochen }, null, 1); }
+  function packDaten() { return JSON.stringify({ jahr: jahr(), eintraege: eintraege }, null, 1); }
 
   function idbOpen() {
     return new Promise(function (res, rej) {
@@ -182,7 +165,7 @@
     try {
       if (typeof localStorage !== "undefined") {
         var raw = localStorage.getItem(storageKey());
-        if (raw) { var d = JSON.parse(raw); eintraege = d.eintraege || {}; wochen = d.wochen || {}; }
+        if (raw) { var d = JSON.parse(raw); eintraege = d.eintraege || {}; }
       }
     } catch (e) { }
   }
@@ -192,7 +175,6 @@
   }
   function setDaten(data) {
     eintraege = data.eintraege || {};
-    wochen = data.wochen || {};
     if (data.jahr) document.getElementById("jahr").value = data.jahr;
     try { if (typeof localStorage !== "undefined") localStorage.setItem(storageKey(), packDaten()); } catch (e) { }
   }
@@ -200,29 +182,13 @@
   // ---------- DOM ----------
   var jahrInput = document.getElementById("jahr");
   var monatSelect = document.getElementById("monat");
-  var kwSelect = document.getElementById("kwSelect");
   var monateNamen = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
-  var kwTage = ["Mo", "Di", "Mi", "Do", "Fr"];
 
   function fuelleMonate() {
     monatSelect.innerHTML = "";
     monateNamen.forEach(function (n, i) {
       var o = document.createElement("option"); o.value = i; o.textContent = n; monatSelect.appendChild(o);
     });
-  }
-  function fuelleKW() {
-    kwSelect.innerHTML = "";
-    var y = jahr();
-    var letzte = kwOf(new Date(y, 11, 28)); // 28.12. liegt immer in der letzten KW
-    for (var k = 1; k <= letzte; k++) {
-      var o = document.createElement("option");
-      var mo = montagOfKW(y, k);
-      o.value = k;
-      o.textContent = "KW " + pad(k) + " (" + pad(mo.getDate()) + "." + pad(mo.getMonth() + 1) + ".)";
-      kwSelect.appendChild(o);
-    }
-    // aktuelle KW vorauswählen
-    kwSelect.value = kwOf(new Date());
   }
 
   function renderKarten() {
@@ -258,7 +224,7 @@
       "<td>" + wochentag(d) + "</td>" +
       '<td><input data-f="start" value="' + (e.start || "") + '" placeholder="HH:MM"></td>' +
       '<td><input data-f="end" value="' + (e.end || "") + '" placeholder="HH:MM"></td>' +
-      '<td><input data-f="pause" type="number" min="0" max="720" value="' + (e.pause || "") + '"></td>' +
+      '<td><input data-f="pause" type="number" min="0" max="720" value="' + (e.pause === undefined || e.pause === null ? MITTAGSPAUSE : e.pause) + '"></td>' +
       "<td>" + (az === "" ? "" : az.toFixed(2)) + "</td>" +
       '<td><select data-f="status"' + (ft ? " disabled" : "") + ">" +
       '<option value=""' + (status === "" ? " selected" : "") + ">–</option>" +
@@ -268,7 +234,7 @@
       '<option value="S"' + (status === "S" ? " selected" : "") + ">S</option>" +
       "</select></td>" +
       "<td>" + (ft ? "Ja" : "") + "</td>" +
-      '<td><button class="klein vortagBtn" title="Vortag übernehmen">⎘</button></td>' +
+      '<td><button class="klein vortagBtn" title="Letzten Eintrag mit Zeiten übernehmen">⎘</button></td>' +
       '<td><input data-f="bemerkung" value="' + (e.bemerkung || "") + '" style="width:90px"></td>';
     (function (k) {
       tr.querySelectorAll("input,select").forEach(function (inp) {
@@ -306,83 +272,19 @@
     }
   }
 
+  // „⎘": übernimmt den letzten Tag VOR dem gewählten Tag, an dem manuell Zeiten eingetragen wurden
   function uebernimmVortag(key) {
     var d = parseISO(key);
-    d.setDate(d.getDate() - 1);
-    var prev = eintraege[iso(d)];
-    if (prev) {
-      eintraege[key] = { start: prev.start, end: prev.end, pause: prev.pause, bemerkung: prev.bemerkung };
-      speichereEintraege();
-      renderAll();
-    }
-  }
-
-  // ---------- Wochen-Eintrag ----------
-  function renderWochenPanel() {
-    var y = jahr(), kw = parseInt(kwSelect.value, 10) || 1;
-    var key = kwKey(y, kw);
-    var data = wochen[key] || {};
-    var body = document.getElementById("kwBody");
-    body.innerHTML = "";
-    var mo = montagOfKW(y, kw);
-    for (var i = 1; i <= 5; i++) {
-      var d = new Date(mo); d.setDate(d.getDate() + i - 1);
-      var e = data[i] || {};
-      var tr = document.createElement("tr");
-      tr.innerHTML =
-        "<td>" + kwTage[i - 1] + " " + pad(d.getDate()) + "." + pad(d.getMonth() + 1) + ".</td>" +
-        '<td><input data-i="' + i + '" data-f="start" value="' + (e.start || "") + '" placeholder="HH:MM"></td>' +
-        '<td><input data-i="' + i + '" data-f="end" value="' + (e.end || "") + '" placeholder="HH:MM"></td>' +
-        '<td><input data-i="' + i + '" data-f="pause" type="number" min="0" max="720" value="' + (e.pause || "") + '"></td>';
-      (function (i) {
-        tr.querySelectorAll("input").forEach(function (inp) {
-          if (inp.dataset.f === "start" || inp.dataset.f === "end") {
-            inp.addEventListener("input", function () {
-              var v = inp.value.replace(/[^0-9]/g, "").slice(0, 4);
-              inp.value = v.length > 2 ? v.slice(0, 2) + ":" + v.slice(2) : v;
-            });
-          }
-          inp.addEventListener("change", function () {
-            var k = kwKey(jahr(), parseInt(kwSelect.value, 10));
-            wochen[k] = wochen[k] || {};
-            wochen[k][i] = wochen[k][i] || {};
-            wochen[k][i][inp.dataset.f] = inp.value;
-            speichereEintraege();
-          });
-        });
-      })(i);
-      body.appendChild(tr);
-    }
-    document.getElementById("kwHinweis").textContent =
-      "KW " + pad(kw) + " " + y + ": Mo " + pad(mo.getDate()) + "." + pad(mo.getMonth() + 1) + ". – Fr " +
-      (function(){var f=new Date(mo); f.setDate(f.getDate()+4); return pad(f.getDate())+"."+pad(f.getMonth()+1);})() + ". „Woche eintragen“ übernimmt die Zeiten auf Mo–Fr dieser KW.";
-  }
-
-  function kwEintragen() {
-    var y = jahr(), kw = parseInt(kwSelect.value, 10);
-    var data = wochen[kwKey(y, kw)] || {};
-    var mo = montagOfKW(y, kw);
-    var fts = feiertage(y);
-    for (var i = 1; i <= 5; i++) {
-      var d = new Date(mo); d.setDate(d.getDate() + i - 1);
-      if (istFeiertag(d, fts)) continue; // Feiertage nicht überschreiben
-      var e = data[i];
-      if (e && e.start && e.end) {
-        eintraege[iso(d)] = { start: e.start, end: e.end, pause: e.pause || "" };
+    for (var i = 1; i <= 370; i++) {
+      d.setDate(d.getDate() - 1);
+      var prev = eintraege[iso(d)];
+      if (prev && prev.start && prev.end) {
+        eintraege[key] = { start: prev.start, end: prev.end, pause: prev.pause, bemerkung: prev.bemerkung };
+        speichereEintraege();
+        renderAll();
+        return;
       }
     }
-    speichereEintraege();
-    renderAll();
-  }
-
-  function kwVorwocheUebernehmen() {
-    var y = jahr(), kw = parseInt(kwSelect.value, 10);
-    var prev = wochen[kwKey(y, kw - 1)] || (kw === 1 ? wochen[kwKey(y - 1, 53)] : null) || wochen[kwKey(y, kw - 1)];
-    if (prev) {
-      wochen[kwKey(y, kw)] = JSON.parse(JSON.stringify(prev));
-      speichereEintraege();
-    }
-    renderWochenPanel();
   }
 
   function renderChart() {
@@ -415,14 +317,13 @@
   function renderAll() {
     renderKarten();
     renderTabelle();
-    renderWochenPanel();
     renderChart();
   }
 
   // ---------- Excel-Export ----------
   function exportExcel() {
     var y = jahr(), fts = feiertage(y);
-    var rows = [["Datum", "Wochentag", "Beginn", "Ende", "Pause (Min)", "Arbeitszeit (h)", "Status", "Feiertag?", "Werktag?", "Bemerkung"]];
+    var rows = [["Datum", "Wochentag", "Beginn", "Ende", "Mittagspause (Min)", "Arbeitszeit (h)", "Status", "Feiertag?", "Werktag?", "Bemerkung"]];
     var letzter = new Date(y, 11, 31);
     for (var d = new Date(y, 0, 1); d <= letzter; d.setDate(d.getDate() + 1)) {
       var key = iso(d), e = eintraege[key] || {};
@@ -475,7 +376,7 @@
         var f = await hs[0].getFile();
         await idbSetHandle(hs[0]);
         setDaten(JSON.parse(await f.text()));
-        fuelleMonate(); fuelleKW(); renderAll();
+        fuelleMonate(); renderAll();
         return;
       } catch (e) { return; }
     }
@@ -486,24 +387,21 @@
     if (!f) return;
     var r = new FileReader();
     r.onload = function () {
-      try { setDaten(JSON.parse(r.result)); fuelleMonate(); fuelleKW(); renderAll(); }
+      try { setDaten(JSON.parse(r.result)); fuelleMonate(); renderAll(); }
       catch (e) { alert("Ungültige Datei."); }
     };
     r.readAsText(f);
   });
-  document.getElementById("kwEintragenBtn").addEventListener("click", kwEintragen);
-  document.getElementById("kwVorwocheBtn").addEventListener("click", kwVorwocheUebernehmen);
 
-  jahrInput.addEventListener("change", function () { ladeLokal(); fuelleKW(); renderAll(); });
+  jahrInput.addEventListener("change", function () { ladeLokal(); renderAll(); });
   monatSelect.addEventListener("change", renderAll);
-  kwSelect.addEventListener("change", renderWochenPanel);
   document.getElementById("exportBtn").addEventListener("click", exportExcel);
 
   fuelleMonate();
-  fuelleKW();
+ 
   ladeAusDatei().then(function (data) {
     if (data) setDaten(data); else ladeLokal();
-    fuelleKW();
+   
     renderAll();
   });
 })();
