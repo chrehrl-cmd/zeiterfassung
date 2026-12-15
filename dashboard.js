@@ -4,7 +4,24 @@
 
   var TAGESATZ = 8;          // Soll-Wochenstunden 40 / 5
   var URLAUB = 30;           // Urlaubstage/Jahr
-  var eintraege = {};        // "YYYY-MM-DD" -> {start, end, pause, status}
+  var eintraege = {};        // "YYYY-MM-DD" -> {start, end, pause, status, bemerkung}
+
+  // Persistenz: Einträge werden pro Jahr im Browser-localStorage gespeichert
+  function storageKey() { return "zeiterfassung_eintraege_" + jahr(); }
+  function ladeEintraege() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        var raw = localStorage.getItem(storageKey());
+        eintraege = raw ? JSON.parse(raw) : {};
+      }
+    } catch (e) { eintraege = {}; }
+  }
+  function speichereEintraege() {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(storageKey(), JSON.stringify(eintraege));
+    } catch (e) { /* Speicher voll/privat – nur im Speicher behalten */ }
+  }
+  function jahr() { return parseInt(document.getElementById("jahr").value, 10) || 2027; }
 
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -94,8 +111,6 @@
   var monatSelect = document.getElementById("monat");
   var monateNamen = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
-  function jahr() { return parseInt(jahrInput.value, 10) || 2027; }
-
   function fuelleMonate() {
     monatSelect.innerHTML = "";
     monateNamen.forEach(function (n, i) {
@@ -123,6 +138,30 @@
       d.innerHTML = '<div class="wert">' + p[1] + '</div><div class="titel">' + p[0] + "</div>";
       k.appendChild(d);
     });
+  }
+
+  function uebernimmVortag(key) {
+    var d = parseISO(key);
+    d.setDate(d.getDate() - 1);
+    var prev = eintraege[iso(d)];
+    if (prev) {
+      eintraege[key] = { start: prev.start, end: prev.end, pause: prev.pause, bemerkung: prev.bemerkung };
+      speichereEintraege();
+      renderAll();
+    }
+  }
+
+  function uebernimmWoche() {
+    var y = jahr(), m = parseInt(monatSelect.value, 10);
+    var tage = new Date(y, m + 1, 0).getDate();
+    for (var t = 1; t <= tage; t++) {
+      var d = new Date(y, m, t), key = iso(d);
+      var prevD = new Date(d); prevD.setDate(prevD.getDate() - 7);
+      var prev = eintraege[iso(prevD)];
+      if (prev) eintraege[key] = { start: prev.start, end: prev.end, pause: prev.pause, bemerkung: prev.bemerkung };
+    }
+    speichereEintraege();
+    renderAll();
   }
 
   function renderTabelle() {
@@ -155,15 +194,19 @@
         '<option value="S"' + (status === "S" ? " selected" : "") + ">Sonstiges</option>" +
         "</select></td>" +
         "<td>" + (ft ? "Ja" : "Nein") + "</td>" +
+        '<td><button class="klein vortagBtn" title="Vortag übernehmen">⎘</button></td>' +
         '<td><input data-f="bemerkung" value="' + (e.bemerkung || "") + '" style="width:140px"></td>';
       (function (k) {
         tr.querySelectorAll("input,select").forEach(function (inp) {
           inp.addEventListener("change", function () {
             eintraege[k] = eintraege[k] || {};
             eintraege[k][inp.dataset.f] = inp.value;
+            speichereEintraege();
             renderAll();
           });
         });
+        var vb = tr.querySelector(".vortagBtn");
+        if (vb) vb.addEventListener("click", function () { uebernimmVortag(k); });
       })(key);
       tb.appendChild(tr);
     }
@@ -238,9 +281,11 @@
     }
   }
 
-  jahrInput.addEventListener("change", renderAll);
+  jahrInput.addEventListener("change", function () { ladeEintraege(); renderAll(); });
   monatSelect.addEventListener("change", renderAll);
   document.getElementById("exportBtn").addEventListener("click", exportExcel);
+  document.getElementById("wocheBtn").addEventListener("click", uebernimmWoche);
   fuelleMonate();
+  ladeEintraege();
   renderAll();
 })();
