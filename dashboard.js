@@ -6,6 +6,8 @@
   var URLAUB = 30;           // Urlaubstage/Jahr
   var eintraege = {};        // "YYYY-MM-DD" -> {start, end, pause, status, bemerkung}
   var MITTAGSPAUSE = 30;     // Preset für die Mittagspause in Minuten
+  var anweisung = "";        // Anweisung vom Sammeldashboard (Popup beim Öffnen)
+  var anweisungGelesen = "";  // zuletzt bestätigte Anweisung
 
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -105,10 +107,11 @@
   }
 
   // ---------- Persistenz: dashboard-daten.json im Dashboard-Ordner ----------
-  var DATEN_DATEI = "dashboard-daten.json";
+  function currentUser() { return document.getElementById("userSelect").value || "gruender1"; }
+  function datenDatei() { return "dashboard-daten-" + currentUser() + ".json"; }
   function jahr() { return parseInt(document.getElementById("jahr").value, 10) || 2027; }
-  function storageKey() { return "zeiterfassung_daten_" + jahr(); }
-  function packDaten() { return JSON.stringify({ jahr: jahr(), eintraege: eintraege }, null, 1); }
+  function storageKey() { return "zeiterfassung_daten_" + currentUser() + "_" + jahr(); }
+  function packDaten() { return JSON.stringify({ user: currentUser(), jahr: jahr(), eintraege: eintraege, anweisung: anweisung, anweisungGelesen: anweisungGelesen }, null, 1); }
 
   function idbOpen() {
     return new Promise(function (res, rej) {
@@ -168,7 +171,7 @@
     if (typeof showSaveFilePicker !== "function") return false;
     try {
       var h = await showSaveFilePicker({
-        suggestedName: DATEN_DATEI,
+        suggestedName: datenDatei(),
         types: [{ description: "JSON", accept: { "application/json": [".json"] } }]
       });
       await idbSetHandle(h);
@@ -189,8 +192,21 @@
   }
   function setDaten(data) {
     eintraege = data.eintraege || {};
+    anweisung = data.anweisung || "";
+    anweisungGelesen = data.anweisungGelesen || "";
     if (data.jahr) document.getElementById("jahr").value = data.jahr;
     try { if (typeof localStorage !== "undefined") localStorage.setItem(storageKey(), packDaten()); } catch (e) { }
+  }
+
+  // Anweisungs-Popup: erscheint, wenn eine neue Anweisung vom Sammeldashboard vorliegt
+  function checkAnweisung() {
+    var modal = document.getElementById("anweisungModal");
+    if (anweisung && anweisung !== anweisungGelesen) {
+      document.getElementById("anweisungText").textContent = anweisung;
+      modal.style.display = "block";
+    } else {
+      modal.style.display = "none";
+    }
   }
 
   // ---------- DOM ----------
@@ -395,11 +411,11 @@
       var blob = new Blob([packDaten()], { type: "application/json" });
       var a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = DATEN_DATEI;
+      a.download = datenDatei();
       a.click();
-      alert("Bitte " + DATEN_DATEI + " in den Ordner des Dashboards verschieben.");
+      alert("Bitte " + datenDatei() + " in den Ordner des Dashboards verschieben.");
     } else {
-      alert("Gespeichert in " + DATEN_DATEI + ".");
+      alert("Gespeichert in " + datenDatei() + ".");
     }
   });
   document.getElementById("loadBtn").addEventListener("click", async function () {
@@ -426,15 +442,32 @@
     r.readAsText(f);
   });
 
+  var userSelect = document.getElementById("userSelect");
+  USERS.forEach(function (u) {
+    var o = document.createElement("option");
+    o.value = u.id; o.textContent = u.name;
+    userSelect.appendChild(o);
+  });
+  userSelect.addEventListener("change", function () {
+    ladeAusDatei().then(function (data) {
+      if (data) setDaten(data); else { eintraege = {}; anweisung = ""; ladeLokal(); }
+      renderAll(); checkAnweisung();
+    });
+  });
+  document.getElementById("anweisungOk").addEventListener("click", function () {
+    anweisungGelesen = anweisung;
+    speichereEintraege();
+    checkAnweisung();
+  });
+
   jahrInput.addEventListener("change", function () { ladeLokal(); renderAll(); });
   monatSelect.addEventListener("change", renderAll);
   document.getElementById("exportBtn").addEventListener("click", exportExcel);
 
   fuelleMonate();
- 
   ladeAusDatei().then(function (data) {
     if (data) setDaten(data); else ladeLokal();
-   
     renderAll();
+    checkAnweisung();
   });
 })();

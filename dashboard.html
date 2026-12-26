@@ -38,6 +38,7 @@
 <body>
 <header>
   <h1>Zeiterfassung Dashboard</h1>
+  <label>Profil: <select id="userSelect"></select></label>
   <label>Jahr: <input id="jahr" type="number" min="2000" max="2100" value="2027" style="width:80px"></label>
   <label>Monat: <select id="monat"></select></label>
   <button id="saveBtn" class="klein">💾 Daten speichern (Datei)</button>
@@ -68,7 +69,15 @@
     <div id="hinweis">Status: leer = gearbeitet, U = Urlaub, K = Krank, F = Feiertag (automatisch, aber bearbeitbar – Arbeiten an Feiertagen möglich), D = Dienstreise, S = Sonstiges. ⎘ = letzten Eintrag mit Zeiten übernehmen. Mittagspause ist auf 30 Min voreingestellt. Daten werden in <b>dashboard-daten.json</b> im Dashboard-Ordner gespeichert.</div>
   </div>
 </main>
+<div id="anweisungModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:99">
+  <div style="background:#fff;max-width:480px;margin:12vh auto;padding:20px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.3)">
+    <h2 style="margin-top:0;color:#C00000">📢 Anweisung</h2>
+    <div id="anweisungText" style="white-space:pre-wrap;font-size:14px"></div>
+    <button id="anweisungOk" style="margin-top:14px">OK, gelesen</button>
+  </div>
+</div>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="users.js"></script>
 <script src="dashboard.js"></script>
 </body>
 </html>
