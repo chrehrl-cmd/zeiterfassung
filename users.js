@@ -1,9 +1,9 @@
-/* Gemeinsame Konfiguration: Profile (3 Gründer + 1 Mitarbeiter) */
+/* Gemeinsame Konfiguration: Profile (3 Gründer + 1 Angestellter) */
 var USERS = [
-  { id: "gruender1", name: "Gründer 1" },
-  { id: "gruender2", name: "Gründer 2" },
-  { id: "gruender3", name: "Gründer 3" },
-  { id: "mitarbeiter1", name: "Mitarbeiter 1" }
+  { id: "milan-zivadinovic", name: "Milan Zivadinovic" },
+  { id: "sanja-krznaric", name: "Sanja Krznaric" },
+  { id: "christian-rehrl", name: "Christian Rehrl" },
+  { id: "ma-001", name: "Angestellter (PN 001)" }
 ];
 function userName(id) {
   var u = USERS.find(function (x) { return x.id === id; });
